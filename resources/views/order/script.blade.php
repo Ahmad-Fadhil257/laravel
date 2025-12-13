@@ -1,41 +1,68 @@
 <script>
-  $(function(){
+  $(function() {
     const orderedList = []
-    let total = 0
+    const submitBtn = $('#submit-order')
 
-    $('.btn-add').on('click', function(){
-      const name = $(this).closest('.card-body').find('.card-title').text()
-      const price = Number($(this).closest('.card-body').find('h3').text())
-      const id = parseInt($(this).closest('.card-body').find('.id_product').val())
 
-      // jika produk belum ada di daftar
-      if(!orderedList.some(list => list.id === id)){
-        let dataN = {'id' : id, 'name' : name, 'qty' :1, 'price' : price}
-        orderedList.push(dataN)
-        console.log(orderedList)
+    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID')
 
-        // tambahkan baris baru ke tabel
-        let order = `
-        <tr data-id="${id}">
-          <td>${name}</td>  
-          <td class="qty">1</td>
-          <td class="price">${price}</td>
-        </tr>`
-        $('#tbl-cart tbody').append(order)
+    function refreshCartState() {
+      const totalSum = orderedList.reduce((s, it) => s + Number(it.price), 0)
+      $('#total-cell').text(fmtRp(totalSum))
+      $('#order_payload').val(JSON.stringify({
+        items: orderedList,
+        total: totalSum
+      }))
+      submitBtn.prop('disabled', orderedList.length === 0)
+    }
+
+    submitBtn.prop('disabled', true)
+
+    $('.btn-add').on('click', function(e) {
+      e.preventDefault()
+      const $card = $(this).closest('.card')
+      const name = $card.find('.card-title').text().trim()
+      const price = Number($card.find('.id-product').data('price'))
+      const id = Number($card.find('.id-product').val())
+
+      const existing = orderedList.find(item => item.id === id)
+      if (existing) {
+        existing.qty++
+        existing.price = existing.qty * existing.unitPrice
+        const $row = $(`#tbl-cart tbody tr[data-id="${id}"]`)
+        $row.find('.qty').text(existing.qty)
+        $row.find('.price').text(fmtRp(existing.price))
+      } else {
+        orderedList.push({ id, name, qty: 1, unitPrice: price, price })
+        $('#tbl-cart tbody').append(`
+          <tr data-id="${id}">
+            <td>${name}</td>
+            <td class="qty">1</td>
+            <td class="price">${fmtRp(price)}</td>
+          </tr>
+        `)
       }
 
-      else{
-        const index = orderedList.findIndex(list => list.id === id)
-        console.log(orderedList[index])
-        orderedList[index].qty += 1
-        orderedList[index].price = orderedList[index].qty * price
-        console.log(orderedList)
-
-        //  tambahkan bagian ini agar HTML ikut berubah
-        const row = $(`#tbl-cart tbody tr[data-id="${id}"]`)
-        row.find('.qty').text(orderedList[index].qty)
-        row.find('.price').text(orderedList[index].price)
-      }
+      refreshCartState()
     })
+
+$('#order-form').on('submit', function(e) {
+    e.preventDefault();
+
+    if (orderedList.length === 0) {
+        alert('Keranjang kosong. Tambahkan produk.');
+        return;
+    }
+
+    refreshCartState();
+
+    if (!confirm('Konfirmasi: kirim order?')) {
+        return;
+    }
+
+    // Submit form secara normal - biarkan Laravel handle redirect
+    this.submit();
+});
+
   })
-</script>
+  </script>
